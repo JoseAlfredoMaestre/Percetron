@@ -2,8 +2,6 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
-import io
-import time
 
 # ---------- Clase Perceptrón ----------
 class Perceptron:
@@ -53,6 +51,7 @@ class Perceptron:
 
         return errors_history
 
+
 # ---------- Interfaz Streamlit ----------
 st.set_page_config(page_title="Perceptrón Simple", layout="wide")
 st.title("🧠 Perceptrón Simple - Simulación Interactiva")
@@ -79,15 +78,19 @@ if file:
     output_cols = [cols[-1]]
     input_cols = [c for c in cols if c not in output_cols]
 
+    # --- Configuración de parámetros ---
     st.sidebar.markdown("### 🔧 Configuración de parámetros")
     learning_rate = st.sidebar.slider("Tasa de aprendizaje (η)", 0.01, 1.0, 0.1, 0.01)
     max_iters = st.sidebar.number_input("Iteraciones máximas", min_value=1, value=200)
     max_error = st.sidebar.number_input("Error máximo permitido", min_value=0.0, value=0.0)
 
-    # Configurar perceptrón
-    perceptron = Perceptron(len(input_cols), len(output_cols), learning_rate=learning_rate)
+    # Crear perceptrón
+    if "perceptron" not in st.session_state:
+        st.session_state.perceptron = Perceptron(len(input_cols), len(output_cols), learning_rate=learning_rate)
+
     st.sidebar.markdown("### ▶️ Entrenamiento")
     if st.sidebar.button("Entrenar"):
+        st.session_state.perceptron = Perceptron(len(input_cols), len(output_cols), learning_rate=learning_rate)
         X = df[input_cols].values
         Y = df[output_cols].values
 
@@ -100,32 +103,42 @@ if file:
             status_text.text(f"Iteración: {it} | Error: {error:.4f}")
             chart.add_rows({"Error": [error]})
 
-        errors = perceptron.train_delta(X, Y, max_iters=max_iters, max_error=max_error, progress_callback=progress_callback)
+        errors = st.session_state.perceptron.train_delta(
+            X, Y, max_iters=max_iters, max_error=max_error, progress_callback=progress_callback
+        )
 
         st.success(f"Entrenamiento finalizado. Error final: {errors[-1]:.4f}")
         st.write("Pesos finales:")
-        st.write(perceptron.weights)
+        st.write(st.session_state.perceptron.weights)
         st.write("Umbrales finales:")
-        st.write(perceptron.threshold)
+        st.write(st.session_state.perceptron.threshold)
 
-        # --- Probar patrones ---
-        st.subheader("🔍 Probar Patrones")
-        idx = st.number_input("Selecciona índice del dataset", min_value=0, max_value=len(df)-1, value=0)
-        if st.button("Probar patrón del dataset"):
+    # --- Probar patrones (SIEMPRE DISPONIBLE) ---
+    st.subheader("🔍 Probar Patrones")
+    idx = st.number_input("Selecciona índice del dataset", min_value=0, max_value=len(df)-1, value=0)
+    if st.button("Probar patrón del dataset"):
+        if "perceptron" in st.session_state:
             x = df.iloc[idx][input_cols].values
             y_true = df.iloc[idx][output_cols].values
-            y_pred = perceptron.predict(x)
-            st.info(f"Entrada: {x}\nSalida esperada: {y_true}\nSalida calculada: {y_pred}")
+            y_pred = st.session_state.perceptron.predict(x)
+            color = "🟢" if y_pred[0] == 1 else "🔴"
+            st.info(f"{color} Entrada: {x}\nSalida esperada: {y_true}\nSalida calculada: {y_pred}")
+        else:
+            st.warning("Primero entrena el perceptrón antes de probar patrones.")
 
-        st.subheader("🆕 Probar patrón nuevo")
-        user_input = st.text_input(f"Ingrese {len(input_cols)} valores separados por coma (ej: 0,1)")
-        if st.button("Probar nuevo patrón"):
+    st.subheader("🆕 Probar patrón nuevo")
+    user_input = st.text_input(f"Ingrese {len(input_cols)} valores separados por coma (ej: 0,1)")
+    if st.button("Probar nuevo patrón"):
+        if "perceptron" in st.session_state:
             try:
                 x_new = np.array([float(v.strip()) for v in user_input.split(",")])
-                y_pred = perceptron.predict(x_new)
-                st.success(f"Entrada: {x_new}\nSalida calculada: {y_pred}")
+                y_pred = st.session_state.perceptron.predict(x_new)
+                color = "🟢" if y_pred[0] == 1 else "🔴"
+                st.success(f"{color} Entrada: {x_new}\nSalida calculada: {y_pred}")
             except:
                 st.error("Por favor ingrese valores válidos.")
+        else:
+            st.warning("Primero entrena el perceptrón antes de probar patrones.")
 
 else:
     st.info("Sube un dataset para comenzar.")
